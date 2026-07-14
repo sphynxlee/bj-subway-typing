@@ -2,7 +2,7 @@
 /**
  * Fetch Amap Beijing subway draw JSON and emit public/data/metro.json
  */
-import { writeFileSync, mkdirSync, copyFileSync, existsSync } from "node:fs";
+import { writeFileSync, mkdirSync, existsSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
