@@ -1,17 +1,15 @@
-# BEIJING METRO TYPING — Product Spec
+# BEIJING SUBWAY TYPING — Product Spec
 
 ## Brand
 
 | Field | Value |
 | --- | --- |
-| English name | BEIJING METRO TYPING |
-| Chinese name | 北京站名打字练习 |
-| Tagline (eyebrow) | REAL ROUTES · REAL STATIONS |
+| English name | BEIJING SUBWAY TYPING |
+| Chinese name | 北京地铁站名打字 |
+| Tagline (eyebrow) | 北京地铁站名练习 |
 | Hero | 一站一站，越打越顺。 |
-| Lead | 在真实北京地图上选择线路，沿着精确站点位置完成英文或中文站名。每打对一个字，列车就会往下一站前进一段。 |
+| Lead | 在真实北京地图上选择线路，沿着站点位置完成英文或中文站名。每打对一个字，列车就会往下一站前进一段。 |
 | Disclaimer | 本项目不是北京地铁官方服务，仅供打字练习使用。 |
-
-Reference UX: [Taiwan Metro Typing](https://tw-metro-typing.yencheng.dev/).
 
 ## User stories
 
@@ -40,16 +38,16 @@ In implementation these map to a single-page state machine:
 
 ### 1. Home
 
-- Full Beijing outline behind a faint street/district mesh feel (GeoJSON landmass + grid CSS).
+- Full-bleed Gaode basemap of Beijing with subway lines overlaid.
 - All lines drawn in official colors; clickable.
-- Left copy: eyebrow, hero, lead, step `01`, data counts.
-- Bottom horizontal line carousel (code badge + name + station count).
+- Left copy: eyebrow, hero, lead, instruction, line/station counts.
+- Bottom floating line chips (code badge + name).
 
 ### 2. LineSetup
 
 - Zoom / pad viewBox to selected line; dim other lines.
-- Floating `SELECTED ROUTE` card (code, Chinese name, operator · N 站).
-- Back control: `返回北京全图 ESC`.
+- Floating 「已选线路」 card (code, Chinese name, operator · N 站).
+- Back control: `返回全图 ESC`.
 - Bottom panel:
   - Interval (runs) if line has branches / fork patterns
   - Direction (A→B / B→A)
@@ -61,7 +59,7 @@ In implementation these map to a single-page state machine:
 
 - Map focused on active run; train marker between stations progresses with typed chars.
 - Stats chips: 倒数 (or 用时 in full-line) · 击站 · 速度 · 打字准度.
-- Panel: NOW ARRIVING · current station · next station · typed target with caret.
+- Panel: 正在到达 · current station · next station · typed target with caret.
 - Accent bar uses line color.
 - Hidden/focusable input supports Chinese IME (`composition*`).
 
@@ -111,7 +109,7 @@ All currently operating Beijing urban rail lines listed in [DATA.md](./DATA.md) 
 - PWA / offline package
 - Full UI i18n (Chinese UI only; bilingual *station targets* yes)
 
-## MVP acceptance (vs Taiwan screenshots)
+## MVP acceptance
 
 | # | Criterion | Pass |
 | --- | --- | --- |
@@ -123,4 +121,3 @@ All currently operating Beijing urban rail lines listed in [DATA.md](./DATA.md) 
 | 6 | Timed and full-line both reach Complete | |
 | 7 | Complete offers 再跑一次 / 重新选线 | |
 | 8 | Dark mode toggle on chrome | |
-| 9 | Deployed on Vercel from GitHub `main` | |

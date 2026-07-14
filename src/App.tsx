@@ -13,8 +13,8 @@ import { HomeScreen } from "./components/HomeScreen";
 import { ResultScreen } from "./components/ResultScreen";
 import { useMapData } from "./hooks/useMapData";
 import type { GameMode, Screen, TypingLanguage } from "./data/types";
+import { isTimedMode, timedDurationMs } from "./data/types";
 import {
-  buildMapModel,
   getLineRuns,
   getPlayableStations,
   ROUTE_DIRECTIONS,
@@ -27,14 +27,8 @@ import {
   TYPING_LANGUAGES,
 } from "./lib/typing";
 
-const TIMED_MS = 30000;
-
 export default function App() {
-  const { data, outline, error } = useMapData();
-  const mapModel = useMemo(
-    () => (data ? buildMapModel(outline, data.lines) : null),
-    [data, outline],
-  );
+  const { data, error } = useMapData();
 
   const [screen, setScreen] = useState<Screen>("home");
   const [selectedLineId, setSelectedLineId] = useState<string | null>(null);
@@ -71,7 +65,8 @@ export default function App() {
   );
   const attempts = correct + errors;
   const elapsed = Math.floor(elapsedMs / 1000);
-  const remaining = Math.max(Math.ceil((TIMED_MS - elapsedMs) / 1000), 0);
+  const timedMs = timedDurationMs(mode);
+  const remaining = Math.max(Math.ceil((timedMs - elapsedMs) / 1000), 0);
   const minutes = Math.max(elapsedMs, 2000) / 60000;
   const metrics = {
     speed:
@@ -81,7 +76,6 @@ export default function App() {
     speedUnit: typingLanguage === TYPING_LANGUAGES.CHINESE ? "CPM" : "WPM",
     accuracy: attempts ? Math.round((correct / attempts) * 100) : 100,
   };
-  const showSiteChrome = screen !== "game";
   const directionLabel = useMemo(() => {
     const run = getLineRuns(selectedLine)[runIndex];
     if (!run?.stations.length) return "";
@@ -160,7 +154,7 @@ export default function App() {
     resetTypingInput();
     typingInputRef.current?.blur();
     const ms = performance.now() - startTimeRef.current;
-    setElapsedMs(mode === "timed" ? Math.min(ms, TIMED_MS) : ms);
+    setElapsedMs(isTimedMode(mode) ? Math.min(ms, timedDurationMs(mode)) : ms);
     setScreen("result");
   }, [mode, resetTypingInput]);
 
@@ -168,13 +162,17 @@ export default function App() {
     if (screen !== "game") return undefined;
     const timer = setInterval(() => {
       const ms = performance.now() - startTimeRef.current;
-      setElapsedMs(mode === "timed" ? Math.min(ms, TIMED_MS) : ms);
+      setElapsedMs(isTimedMode(mode) ? Math.min(ms, timedDurationMs(mode)) : ms);
     }, 200);
     return () => clearInterval(timer);
   }, [mode, screen]);
 
   useEffect(() => {
-    if (screen === "game" && mode === "timed" && elapsedMs >= TIMED_MS) {
+    if (
+      screen === "game" &&
+      isTimedMode(mode) &&
+      elapsedMs >= timedDurationMs(mode)
+    ) {
       finishGame();
     }
   }, [elapsedMs, finishGame, mode, screen]);
@@ -182,16 +180,17 @@ export default function App() {
   const advanceStation = useCallback(() => {
     const currentIndex = stationIndexRef.current;
     setCompleted((value) => value + 1);
-    if (mode === "line" && currentIndex >= stations.length - 1) {
+    // One pass only — finishing the last station ends the run (timed or full-line).
+    if (currentIndex >= stations.length - 1) {
       finishGame();
       return;
     }
-    const nextIndex = (currentIndex + 1) % stations.length;
+    const nextIndex = currentIndex + 1;
     typedIndexRef.current = 0;
     stationIndexRef.current = nextIndex;
     setStationIndex(nextIndex);
     setTypedIndex(0);
-  }, [finishGame, mode, stations.length]);
+  }, [finishGame, stations.length]);
 
   const typeCharacter = useCallback(
     (character: string) => {
@@ -313,15 +312,14 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {showSiteChrome ? (
-        <header className="site-chrome">
+      <header className="site-chrome">
           <button
             type="button"
             className="brand"
             onClick={backToHome}
             aria-label="回到首页"
           >
-            BEIJING METRO TYPING
+            BEIJING SUBWAY TYPING
           </button>
           <button
             type="button"
@@ -332,17 +330,15 @@ export default function App() {
             {dark ? <Sun size={16} /> : <Moon size={16} />}
           </button>
         </header>
-      ) : null}
 
       <main>
         {error ? <DataError message={error} /> : null}
-        {!error && (!data || !mapModel) ? (
+        {!error && !data ? (
           <div className="loading-state">正在加载北京路网…</div>
         ) : null}
-        {data && mapModel && screen === "home" ? (
+        {data && screen === "home" ? (
           <HomeScreen
             data={data}
-            mapModel={mapModel}
             selectedLine={selectedLine}
             runIndex={runIndex}
             onRunChange={selectRun}
@@ -357,13 +353,9 @@ export default function App() {
             onStart={startGame}
           />
         ) : null}
-        {data &&
-        mapModel &&
-        screen === "game" &&
-        selectedLine &&
-        stations.length ? (
+        {data && screen === "game" && selectedLine && stations.length ? (
           <GameScreen
-            mapModel={mapModel}
+            lines={data.lines}
             line={selectedLine}
             directionLabel={directionLabel}
             stations={stations}
@@ -394,31 +386,19 @@ export default function App() {
         {screen === "result" ? (
           <ResultScreen
             completed={completed}
+            stationCount={stations.length}
             speed={metrics.speed}
             speedUnit={metrics.speedUnit}
             accuracy={metrics.accuracy}
             mode={mode}
             elapsed={elapsed}
-            lineColor={selectedLine?.color ?? "#c23a2b"}
+            lineName={selectedLine?.lineName ?? ""}
+            lineColor={selectedLine?.color ?? "#004B87"}
             onReplay={startGame}
             onReselect={backToHome}
           />
         ) : null}
       </main>
-
-      {showSiteChrome && screen === "home" && !selectedLineId ? (
-        <footer className="site-footer">
-          <div>
-            <strong>BEIJING METRO TYPING</strong>
-            <p>非官方打字练习 · 数据来自公开地图服务</p>
-          </div>
-          <div className="footer-links">
-            <a href="https://github.com/sphynxlee/bj-subway-typing">GitHub</a>
-            <span>·</span>
-            <a href="https://tw-metro-typing.yencheng.dev/">灵感来自 Taiwan Metro Typing</a>
-          </div>
-        </footer>
-      ) : null}
     </div>
   );
 }

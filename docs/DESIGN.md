@@ -1,8 +1,8 @@
-# BEIJING METRO TYPING — Design Spec
+# BEIJING SUBWAY TYPING — Design Spec
 
 ## Direction
 
-Match Taiwan Metro Typing’s calm “blueprint” energy: cream paper, faint grid, large type, line color as the only loud accent. Avoid purple gradients, cream+terracotta tropes, and dashboard chrome.
+Calm metro-ops look inspired by Beijing Subway branding: brand blue `#004B87`, white surfaces, soft blue-mist map backdrop. Line identity colours use official Pantone mappings (see `src/data/lineColors.ts`). Avoid purple AI gradients and warm cream tropes.
 
 ## Color tokens
 
@@ -51,7 +51,7 @@ Line colors come from data (`line.color`) and set `--route` / `--focus-color` on
 | `SiteChrome` | Home, LineSetup, Complete | Brand left; theme toggle right |
 | `BeijingMap` | Home, LineSetup, Typing | SVG paths from projected lon/lat |
 | `RouteCarousel` | Home / LineSetup | Horizontal scroll chips |
-| `RouteFocusCard` | LineSetup | SELECTED ROUTE |
+| `RouteFocusCard` | LineSetup | 已选线路 |
 | `FocusActions` | LineSetup | runs, direction, language, mode, CTA |
 | `StatsRow` | Typing | 4 chips |
 | `TypingPanel` | Typing | station + target + next |
@@ -79,7 +79,7 @@ Line colors come from data (`line.color`) and set `--route` / `--focus-color` on
 
 ```
 [ ← 返回北京全图 ESC ]
-[ SELECTED ROUTE card ]
+[ 已选线路 card ]
 [ focused line map ]
 [ runs | direction | 英文/中文 | 30秒/全线 | 开始 ]
 ```
@@ -90,7 +90,7 @@ Line colors come from data (`line.color`) and set `--route` / `--focus-color` on
 [ ← 返回路线 ESC ]     [ 线路 · 方向 ]
 [ dim map + train ]
 [ 倒数 | 击站 | 速度 | 准度 ]
-[ NOW ARRIVING / next / target ]
+[ 正在到达 / next / target ]
 ```
 
 ### Complete
