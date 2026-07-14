@@ -8,7 +8,7 @@ export function useMapData() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/data/metro.json")
+    fetch(`${import.meta.env.BASE_URL}data/metro.json`)
       .then((r) => {
         if (!r.ok) throw new Error(`metro.json ${r.status}`);
         return r.json() as Promise<MetroData>;
