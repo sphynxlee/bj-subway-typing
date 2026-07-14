@@ -19,9 +19,13 @@ export interface MetroLine {
   lineId: string;
   lineName: string;
   color: string;
+  /** True for closed rings (e.g. Line 2 / Line 10). */
+  isLoop?: boolean;
   updatedAt?: string;
   stations: Station[];
+  /** Playable runs — open lists even for loops. */
   segments: string[][];
+  /** Geometry polylines; loops close by repeating the first station id. */
   mapSegments?: string[][];
   gameStationIds?: string[];
 }
@@ -42,11 +46,31 @@ export interface MapRoute extends MetroLine {
   stations: Station[];
 }
 
+export interface MapRegion {
+  id: string;
+  name: string;
+  path: string;
+  role: "nation" | "province" | "beijing";
+  isBeijing: boolean;
+}
+
 export interface MapModel {
-  outlinePath: string | null;
+  regions: MapRegion[];
   routes: MapRoute[];
   projection: (coords: [number, number]) => [number, number] | null;
 }
 
 export type Screen = "home" | "game" | "result";
-export type GameMode = "timed" | "line";
+export type GameMode = "timed" | "timed60" | "line";
+
+export function isTimedMode(mode: GameMode): boolean {
+  return mode === "timed" || mode === "timed60";
+}
+
+export function timedDurationMs(mode: GameMode): number {
+  return mode === "timed60" ? 60_000 : 30_000;
+}
+
+export function timedDurationSeconds(mode: GameMode): number {
+  return timedDurationMs(mode) / 1000;
+}

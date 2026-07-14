@@ -1,5 +1,5 @@
 import { geoMercator, geoPath } from "d3-geo";
-import type { MetroLine, MapModel, Station } from "../data/types";
+import type { MetroLine, MapModel, MapRegion, Station } from "../data/types";
 
 export const MAP_VIEWBOX = [40, 20, 920, 760] as const;
 
@@ -11,33 +11,67 @@ export const ROUTE_DIRECTIONS = {
 export type RouteDirection =
   (typeof ROUTE_DIRECTIONS)[keyof typeof ROUTE_DIRECTIONS];
 
-const BEIJING_BOUNDS = {
+/** Urban Beijing metro + close surrounds (Hebei / Tianjin cues as China context). */
+const BEIJING_FOCUS_BOUNDS = {
   type: "Polygon" as const,
   coordinates: [
     [
-      [115.95, 39.62],
-      [115.95, 40.28],
-      [116.9, 40.28],
-      [116.9, 39.62],
-      [115.95, 39.62],
+      [115.7, 39.45],
+      [115.7, 40.4],
+      [117.15, 40.4],
+      [117.15, 39.45],
+      [115.7, 39.45],
     ],
   ],
 };
 
+const ROLE_ORDER: Record<MapRegion["role"], number> = {
+  nation: 0,
+  province: 1,
+  beijing: 2,
+};
+
 export function buildMapModel(
-  outline: GeoJSON.FeatureCollection | null,
+  provinces: GeoJSON.FeatureCollection | null,
   lines: MetroLine[],
 ): MapModel {
   const projection = geoMercator().fitExtent(
     [
-      [80, 60],
-      [880, 700],
+      [50, 36],
+      [910, 724],
     ],
-    BEIJING_BOUNDS,
+    BEIJING_FOCUS_BOUNDS,
   );
   const path = geoPath(projection);
-  const outlinePath =
-    outline?.features?.[0] != null ? path(outline.features[0] as never) : null;
+
+  const regions: MapRegion[] = (provinces?.features ?? [])
+    .map((feature, index) => {
+      const props = (feature.properties ?? {}) as {
+        name?: string;
+        role?: string;
+        adcode?: string | number;
+      };
+      const name = String(props.name ?? "");
+      if (!name) return null;
+      const d = path(feature as never);
+      if (!d) return null;
+      const role: MapRegion["role"] =
+        props.role === "nation" || name === "中国"
+          ? "nation"
+          : props.role === "beijing" || name === "北京市" || name.includes("北京")
+            ? "beijing"
+            : "province";
+      return {
+        id: String(props.adcode ?? index),
+        name,
+        path: d,
+        role,
+        isBeijing: role === "beijing",
+      };
+    })
+    .filter(Boolean) as MapRegion[];
+
+  regions.sort((a, b) => ROLE_ORDER[a.role] - ROLE_ORDER[b.role]);
 
   const routes = lines.map((line) => {
     const pointsById = new Map<string, [number, number]>();
@@ -45,9 +79,7 @@ export function buildMapModel(
       const projected = projection([station.lon, station.lat]);
       if (projected) pointsById.set(station.stationId, projected as [number, number]);
     }
-    const segmentIds =
-      line.mapSegments ??
-      line.segments ?? [line.stations.map((s) => s.stationId)];
+    const segmentIds = getMapSegmentIds(line);
     const projectedSegments = segmentIds
       .map((ids) =>
         ids.map((id) => pointsById.get(id)).filter(Boolean) as [number, number][],
@@ -61,7 +93,7 @@ export function buildMapModel(
   });
 
   return {
-    outlinePath,
+    regions,
     routes,
     projection: (coords) => {
       const p = projection(coords);
@@ -115,6 +147,22 @@ export function getLineRuns(line: MetroLine | null) {
       };
     })
     .filter((run) => run.stations.length > 1);
+}
+
+/** Polyline ids for map drawing (closes loops by repeating first station). */
+export function getMapSegmentIds(line: MetroLine): string[][] {
+  if (line.mapSegments?.length) return line.mapSegments;
+  const base =
+    line.segments ??
+    (line.gameStationIds
+      ? [line.gameStationIds]
+      : [line.stations.map((s) => s.stationId)]);
+  if (!line.isLoop) return base;
+  return base.map((ids) => {
+    if (ids.length < 2) return ids;
+    if (ids[0] === ids[ids.length - 1]) return ids;
+    return [...ids, ids[0]];
+  });
 }
 
 export function getPlayableStations(

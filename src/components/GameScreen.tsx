@@ -5,11 +5,12 @@ import type {
   FormEvent,
   RefObject,
 } from "react";
-import type { MapModel, MetroLine, Station, TypingLanguage } from "../data/types";
-import { BeijingMap } from "./BeijingMap";
+import type { GameMode, MetroLine, Station, TypingLanguage } from "../data/types";
+import { isTimedMode } from "../data/types";
+import { MetroBasemap } from "./MetroBasemap";
 
 interface GameScreenProps {
-  mapModel: MapModel;
+  lines: MetroLine[];
   line: MetroLine;
   directionLabel: string;
   stations: Station[];
@@ -20,13 +21,13 @@ interface GameScreenProps {
   speed: number;
   speedUnit: string;
   accuracy: number;
-  mode: "timed" | "line";
+  mode: GameMode;
   elapsed: number;
   currentTarget: string;
   typingLanguage: TypingLanguage;
   compositionText: string;
   shake: boolean;
-  typingInputRef: RefObject<HTMLInputElement | null>;
+  typingInputRef: RefObject<HTMLInputElement>;
   onBack: () => void;
   onTypingInput: (event: FormEvent<HTMLInputElement>) => void;
   onCompositionStart: (event: CompositionEvent<HTMLInputElement>) => void;
@@ -36,7 +37,7 @@ interface GameScreenProps {
 }
 
 export function GameScreen({
-  mapModel,
+  lines,
   line,
   directionLabel,
   stations,
@@ -64,6 +65,7 @@ export function GameScreen({
   const current = stations[stationIndex];
   const next = stations[stationIndex + 1];
   const chars = [...currentTarget];
+  const progressLabel = `${Math.min(stationIndex + 1, stations.length)} / ${stations.length}`;
 
   return (
     <section
@@ -71,8 +73,8 @@ export function GameScreen({
       style={{ "--focus-color": line.color } as CSSProperties}
       onClick={onFocusInput}
     >
-      <BeijingMap
-        mapModel={mapModel}
+      <MetroBasemap
+        lines={lines}
         focusRoute={line}
         selectedLineId={line.id}
         playableStations={stations}
@@ -80,74 +82,110 @@ export function GameScreen({
         typedIndex={typedIndex}
         targetLength={Math.max(chars.length, 1)}
         interactive={false}
+        chromeInset="typing"
       />
 
-      <button className="map-reset game-back" type="button" onClick={onBack}>
-        <ArrowLeft size={15} /> 返回线路 <kbd>ESC</kbd>
+      <button
+        className="map-reset game-back"
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onBack();
+        }}
+      >
+        <ArrowLeft size={15} /> 回线路 <kbd>ESC</kbd>
       </button>
+
       <div className="game-line-badge">
-        {line.lineName} · {directionLabel}
+        <span
+          className="focus-line-code"
+          style={{ "--focus-color": line.color } as CSSProperties}
+        >
+          {line.lineId}
+        </span>
+        <div className="game-line-badge-copy">
+          <strong>{line.lineName}</strong>
+          <span>
+            {directionLabel} · {progressLabel}
+          </span>
+        </div>
       </div>
 
-      <div className="stats-row">
-        <Stat
-          label={mode === "timed" ? "倒数" : "用时"}
-          value={mode === "timed" ? String(remaining) : String(elapsed)}
-        />
-        <Stat label="击站" value={String(completed)} />
-        <Stat label="速度" value={`${speed}`} hint={`${speedUnit === "CPM" ? "字" : "词"}/MIN`} />
-        <Stat label="打字准度" value={`${accuracy}%`} />
-      </div>
-
-      <div className={`typing-panel${shake ? " shake" : ""}`}>
-        <div className="typing-heading">
-          <div>
-            <span className="now-arriving">正在到达 NOW ARRIVING</span>
-            <h2>{current?.nameZh}</h2>
+      <div className="game-control-deck">
+        <div className={`game-typing-sheet${shake ? " shake" : ""}`}>
+          <div className="game-stats" aria-label="练习数据">
+            <Stat
+              label={isTimedMode(mode) ? "倒数" : "用时"}
+              value={isTimedMode(mode) ? String(remaining) : String(elapsed)}
+            />
+            <Stat label="过站" value={String(completed)} />
+            <Stat
+              label="速度"
+              value={`${speed}`}
+              hint={speedUnit === "CPM" ? "字/分" : "词/分"}
+            />
+            <Stat label="准度" value={`${accuracy}%`} />
           </div>
-          {next ? (
-            <div className="next-station">
-              <span>下一站</span>
-              <strong>{next.nameZh}</strong>
+
+          <div className="typing-panel">
+            <div className="typing-heading">
+              <div>
+                <span className="now-arriving">这边儿 · 正在到站</span>
+                <h2>{current?.nameZh}</h2>
+              </div>
+              {next ? (
+                <div className="next-station">
+                  <span>下一站</span>
+                  <strong>{next.nameZh}</strong>
+                </div>
+              ) : (
+                <div className="next-station">
+                  <span>您好</span>
+                  <strong>到站了</strong>
+                </div>
+              )}
             </div>
-          ) : (
-            <div className="next-station">
-              <span>终点</span>
-              <strong>到站</strong>
-            </div>
-          )}
-        </div>
-        <div className="typing-target" lang={typingLanguage === "zh" ? "zh-CN" : "en"}>
-          {chars.map((ch, i) => (
-            <span
-              key={`${ch}-${i}`}
-              className={
-                i < typedIndex ? "done" : i === typedIndex ? "caret" : "todo"
-              }
+
+            <div
+              className="typing-target"
+              lang={typingLanguage === "zh" ? "zh-CN" : "en"}
             >
-              {ch === " " ? "\u00A0" : ch}
-            </span>
-          ))}
-          {compositionText ? (
-            <span className="composition">{compositionText}</span>
-          ) : null}
-        </div>
-        <input
-          ref={typingInputRef}
-          className="typing-input"
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          aria-label={typingLanguage === "zh" ? "中文站名输入" : "英文站名输入"}
-          onInput={onTypingInput}
-          onCompositionStart={onCompositionStart}
-          onCompositionUpdate={onCompositionUpdate}
-          onCompositionEnd={onCompositionEnd}
-        />
-        <div className="typing-accent">
-          <span className="train-icon" aria-hidden />
-          {line.lineName}
+              {chars.map((ch, i) => (
+                <span
+                  key={`${ch}-${i}`}
+                  className={
+                    i < typedIndex ? "done" : i === typedIndex ? "caret" : "todo"
+                  }
+                >
+                  {ch === " " ? "\u00A0" : ch}
+                </span>
+              ))}
+              {compositionText ? (
+                <span className="composition">{compositionText}</span>
+              ) : null}
+            </div>
+
+            <input
+              ref={typingInputRef}
+              className="typing-input"
+              autoCapitalize="off"
+              autoComplete="off"
+              autoCorrect="off"
+              spellCheck={false}
+              aria-label={
+                typingLanguage === "zh" ? "中文站名输入" : "英文站名输入"
+              }
+              onInput={onTypingInput}
+              onCompositionStart={onCompositionStart}
+              onCompositionUpdate={onCompositionUpdate}
+              onCompositionEnd={onCompositionEnd}
+            />
+
+            <div className="typing-accent">
+              <span className="train-icon" aria-hidden />
+              <span>请您接着打 · {line.lineName}</span>
+            </div>
+          </div>
         </div>
       </div>
     </section>

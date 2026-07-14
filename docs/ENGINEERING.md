@@ -1,4 +1,4 @@
-# BEIJING METRO TYPING — Engineering
+# BEIJING SUBWAY TYPING — Engineering
 
 ## Stack
 
@@ -11,16 +11,15 @@
 | Routing | In-app screen state machine (no react-router in v1) |
 | Styles | Single `src/styles.css` + CSS variables |
 | Tests | `node --test` on `src/**/*.test.ts` |
-| Hosting | Vercel (static `dist/`) |
-| SCM | GitHub `sphynxlee/bj-subway-typing` |
+| Output | Static site (`dist/`) |
 
 ## Repository layout
 
 ```
 docs/                 PRODUCT DESIGN DATA ENGINEERING
 data/                 raw amap snapshot (optional cache)
-scripts/              build-metro-from-amap.mjs, outline helpers
-public/data/          metro.json, beijing-outline.geojson
+scripts/              build-metro-from-amap.mjs, build-china-outline.mjs
+public/data/          metro.json, china-focus.geojson
 src/
   App.tsx
   main.tsx
@@ -36,6 +35,7 @@ src/
 ```bash
 pnpm install
 pnpm data:amap        # once / when refresh needed
+pnpm data:outline
 pnpm dev              # http://127.0.0.1:5173
 pnpm test
 pnpm build
@@ -54,34 +54,12 @@ ESC:
 - `game` → clear game, keep `selectedLineId` → LineSetup
 - LineSetup → clear `selectedLineId` → Home
 
-## GitHub → Vercel CD
+## Data hygiene
 
-1. Push `main` to `https://github.com/sphynxlee/bj-subway-typing`.
-2. In [sphynxlees-projects](https://vercel.com/sphynxlees-projects) → Add New Project → Import repo.
-3. Settings:
-   - Framework Preset: **Vite**
-   - Install Command: `pnpm install`
-   - Build Command: `pnpm build`
-   - Output Directory: `dist`
-   - Node: 20.x
-4. Every push to `main` deploys production; PRs get preview URLs.
+- Keep `public/data/metro.json` in the working tree so builds do not need a live Amap fetch.
+- Re-run `pnpm data:amap` locally when network data updates.
 
-Optional `vercel.json`:
+## Non-goals in infrastructure (v1)
 
-```json
-{
-  "buildCommand": "pnpm build",
-  "outputDirectory": "dist",
-  "framework": "vite"
-}
-```
-
-## CI hygiene
-
-- Keep `metro.json` committed so Vercel does not need network fetch to Amap at build time.
-- Re-run `pnpm data:amap` locally when network updates; commit the regenerated file.
-
-## Non-goals in infrastructure
-
-- No serverless functions in v1
+- No serverless functions
 - No env secrets required

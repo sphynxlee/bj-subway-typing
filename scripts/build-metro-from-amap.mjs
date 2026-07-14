@@ -48,73 +48,36 @@ const DISPLAY_NAME = {
   "4号线大兴线": "4号线",
 };
 
-/** Approximate GCJ-02 → WGS-84 */
-function gcjToWgs(lon, lat) {
-  const a = 6378245.0;
-  const ee = 0.006693421622965943;
-  if (outOfChina(lon, lat)) return [lon, lat];
-  let dLat = transformLat(lon - 105.0, lat - 35.0);
-  let dLon = transformLon(lon - 105.0, lat - 35.0);
-  const radLat = (lat / 180.0) * Math.PI;
-  let magic = Math.sin(radLat);
-  magic = 1 - ee * magic * magic;
-  const sqrtMagic = Math.sqrt(magic);
-  dLat = (dLat * 180.0) / (((a * (1 - ee)) / (magic * sqrtMagic)) * Math.PI);
-  dLon = (dLon * 180.0) / ((a / sqrtMagic) * Math.cos(radLat) * Math.PI);
-  return [lon - dLon, lat - dLat];
-}
-
-function outOfChina(lon, lat) {
-  return lon < 72.004 || lon > 137.8347 || lat < 0.8293 || lat > 55.8271;
-}
-
-function transformLat(x, y) {
-  let ret =
-    -100.0 +
-    2.0 * x +
-    3.0 * y +
-    0.2 * y * y +
-    0.1 * x * y +
-    0.2 * Math.sqrt(Math.abs(x));
-  ret +=
-    ((20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) *
-      2.0) /
-    3.0;
-  ret +=
-    ((20.0 * Math.sin(y * Math.PI) + 40.0 * Math.sin((y / 3.0) * Math.PI)) *
-      2.0) /
-    3.0;
-  ret +=
-    ((160.0 * Math.sin((y / 12.0) * Math.PI) +
-      320 * Math.sin((y * Math.PI) / 30.0)) *
-      2.0) /
-    3.0;
-  return ret;
-}
-
-function transformLon(x, y) {
-  let ret =
-    300.0 +
-    x +
-    2.0 * y +
-    0.1 * x * x +
-    0.1 * x * y +
-    0.1 * Math.sqrt(Math.abs(x));
-  ret +=
-    ((20.0 * Math.sin(6.0 * x * Math.PI) + 20.0 * Math.sin(2.0 * x * Math.PI)) *
-      2.0) /
-    3.0;
-  ret +=
-    ((20.0 * Math.sin(x * Math.PI) + 40.0 * Math.sin((x / 3.0) * Math.PI)) *
-      2.0) /
-    3.0;
-  ret +=
-    ((150.0 * Math.sin((x / 12.0) * Math.PI) +
-      300.0 * Math.sin((x / 30.0) * Math.PI)) *
-      2.0) /
-    3.0;
-  return ret;
-}
+/** Official colours (DB11/T 657.2 / Wikipedia Pantone mapping). */
+const OFFICIAL_COLORS = {
+  "BJ-1": "#A4343A",
+  "BJ-2": "#004B87",
+  "BJ-3": "#D90627",
+  "BJ-4": "#008C95",
+  "BJ-5": "#AA0061",
+  "BJ-6": "#B58500",
+  "BJ-7": "#FFC56E",
+  "BJ-8": "#009B77",
+  "BJ-9": "#97D700",
+  "BJ-10": "#0092BC",
+  "BJ-11": "#FF8674",
+  "BJ-12": "#9C4F01",
+  "BJ-13": "#F4DA40",
+  "BJ-14": "#CA9A8E",
+  "BJ-15": "#653279",
+  "BJ-16": "#6BA539",
+  "BJ-17": "#00ABAB",
+  "BJ-18": "#685BC7",
+  "BJ-19": "#D3A3C9",
+  "BJ-CHANGPING": "#D986BA",
+  "BJ-FANGSHAN": "#D86018",
+  "BJ-YANFANG": "#D86018",
+  "BJ-YIZHUANG": "#D0006F",
+  "BJ-S1": "#A45A2A",
+  "BJ-XIJIAO": "#D22630",
+  "BJ-AIRPORT": "#A192B2",
+  "BJ-DZW": "#0049A5",
+};
 
 function titleCaseFromSp(sp, nameZh) {
   if (!sp) return nameZh;
@@ -131,7 +94,8 @@ function titleCaseFromSp(sp, nameZh) {
 
 function parseSl(sl) {
   const [lon, lat] = sl.split(",").map(Number);
-  return gcjToWgs(lon, lat);
+  // Keep GCJ-02 to align with China province GeoJSON (DataV).
+  return [lon, lat];
 }
 
 function buildLine(raw) {
@@ -140,7 +104,9 @@ function buildLine(raw) {
     console.warn(`Unknown line label: ${raw.ln}`);
     return null;
   }
-  const color = `#${String(raw.cl).replace(/^#/, "").toLowerCase()}`;
+  const color =
+    OFFICIAL_COLORS[meta.id] ??
+    `#${String(raw.cl).replace(/^#/, "").toLowerCase()}`;
   const stations = raw.st
     .filter((s) => s.su !== "0")
     .map((s, index) => {
@@ -171,6 +137,15 @@ function buildLine(raw) {
     ];
   }
 
+  const isLoop = String(raw.lo) === "1";
+  const mapSegments = isLoop
+    ? segments.map((ids) =>
+        ids.length > 1 && ids[0] !== ids[ids.length - 1]
+          ? [...ids, ids[0]]
+          : ids,
+      )
+    : undefined;
+
   return {
     id: meta.id,
     operatorId: meta.operatorId,
@@ -178,9 +153,11 @@ function buildLine(raw) {
     lineId: meta.lineId,
     lineName: DISPLAY_NAME[raw.ln] ?? raw.ln,
     color,
+    isLoop: isLoop || undefined,
     updatedAt: new Date().toISOString(),
     stations,
     segments,
+    ...(mapSegments ? { mapSegments } : {}),
     gameStationIds: segments[0],
   };
 }
@@ -243,7 +220,7 @@ async function main() {
     sourceUrl: "https://map.amap.com/subway/index.html?uid=1100",
     license: "Practice data; not an official Beijing Subway product",
     generatedAt: new Date().toISOString(),
-    coordinateSystem: "WGS84",
+    coordinateSystem: "GCJ-02",
     note: "亦庄T1线 may be absent from Amap snapshot; omitted when not returned.",
     lines,
   };

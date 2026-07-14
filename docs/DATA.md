@@ -1,15 +1,15 @@
-# BEIJING METRO TYPING — Data Spec
+# BEIJING SUBWAY TYPING — Data Spec
 
 ## Sources
 
 | Asset | Source | License / notes |
 | --- | --- | --- |
-| Line order, Chinese names, GCJ-02 coords | Amap subway draw API `1100_drw_beijing.json` | Used for practice map only; re-project to WGS84 approx |
+| City / province backdrop | DataV China nation + nearby provinces (`china-focus.geojson`) | National silhouette + 京津冀周边; viewport fits Beijing |
+| Line order, Chinese names, coordinates | Amap subway draw API `1100_drw_beijing.json` | Kept in same GCJ-02 frame as province data |
 | English / official romanization | Amap `sp` / `en` fields + manual fixes | Prefer Title Case official English |
 | Line brand colors | Official Beijing Metro diagram + Amap `cl` | Hex `#RRGGBB` |
-| City outline | Simplified Beijing municipal polygon (GeoJSON) | Public domain / OSM-derived |
 
-Import scripts live in `scripts/`. Output: `public/data/metro.json` + `public/data/beijing-outline.geojson`.
+Import scripts live in `scripts/`. Output: `public/data/metro.json` + `public/data/china-focus.geojson`.
 
 ## File: `public/data/metro.json`
 
@@ -19,7 +19,7 @@ Import scripts live in `scripts/`. Output: `public/data/metro.json` + `public/da
   "sourceUrl": "https://map.amap.com/subway/index.html?uid=1100",
   "license": "Practice data; not an official Beijing Subway dataset",
   "generatedAt": "ISO-8601",
-  "coordinateSystem": "WGS84",
+  "coordinateSystem": "GCJ-02",
   "lines": [ /* Line */ ]
 }
 ```
@@ -48,7 +48,7 @@ Import scripts live in `scripts/`. Output: `public/data/metro.json` + `public/da
 | `nameZh` | string | 中文站名 |
 | `nameEn` | string | Official English |
 | `target` | string | Lowercase English typing target |
-| `lat` / `lon` | number | WGS84 degrees |
+| `lat` / `lon` | number | GCJ-02 degrees |
 
 ## ID conventions
 
@@ -92,7 +92,9 @@ Exact count follows whatever the import resolves + curated patches; documented i
 
 ## Coordinate note
 
-Amap `sl` is **GCJ-02**. Import script applies an approximate GCJ→WGS transform before writing `lat`/`lon` so Mercator fit matches OSM-ish outline. Small residual bias is acceptable for game UX.
+Station coordinates from Amap are **GCJ-02**. The Leaflet basemap uses Gaode
+street tiles (`wprd*.is.autonavi.com`, same pattern as Nami’s China map engine),
+which are also GCJ-02 — so lines sit on roads without WGS conversion.
 
 ## Typing targets
 
@@ -103,7 +105,7 @@ Amap `sl` is **GCJ-02**. Import script applies an approximate GCJ→WGS transfor
 ## Branch / run rules
 
 - Simple corridor: one segment = ordered station ids.
-- Loops (2, 10): one closed ring station list; reverse direction flips order (game does not require closing the ring animation).
+- Loops (2, 10): Amap `lo=1`; `segments` stay open for typing, `mapSegments` close the ring for the basemap.
 - Forks (Capital Airport): one segment per terminal branch sharing the trunk prefix, or two full paths — expose both in LineSetup.
 
 ## Build commands

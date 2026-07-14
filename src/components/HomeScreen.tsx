@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import type { CSSProperties } from "react";
-import type { GameMode, MapModel, MetroData, MetroLine, TypingLanguage } from "../data/types";
+import type { GameMode, MetroData, MetroLine, TypingLanguage } from "../data/types";
 import {
   getLineRuns,
   getPlayableStations,
@@ -8,7 +8,7 @@ import {
   type RouteDirection,
 } from "../lib/map";
 import { TYPING_LANGUAGES } from "../lib/typing";
-import { BeijingMap } from "./BeijingMap";
+import { MetroBasemap } from "./MetroBasemap";
 
 const LANGUAGE_OPTIONS = [
   { value: TYPING_LANGUAGES.ENGLISH, label: "英文" },
@@ -17,12 +17,12 @@ const LANGUAGE_OPTIONS = [
 
 const GAME_MODE_OPTIONS = [
   { value: "timed", label: "30 秒" },
+  { value: "timed60", label: "60 秒" },
   { value: "line", label: "全线" },
 ];
 
 interface HomeScreenProps {
   data: MetroData;
-  mapModel: MapModel;
   selectedLine: MetroLine | null;
   runIndex: number;
   onRunChange: (index: number) => void;
@@ -39,7 +39,6 @@ interface HomeScreenProps {
 
 export function HomeScreen({
   data,
-  mapModel,
   selectedLine,
   runIndex,
   onRunChange,
@@ -60,139 +59,151 @@ export function HomeScreen({
 
   return (
     <section className={`home-map-screen${selectedLine ? " focused" : ""}`}>
-      <BeijingMap
-        mapModel={mapModel}
+      <MetroBasemap
+        lines={data.lines}
         selectedLineId={selectedLine?.id ?? null}
         onSelect={onSelect}
+        chromeInset={selectedLine ? "line-setup" : "none"}
       />
 
       <div className="home-copy" aria-hidden={selectedLine ? true : undefined}>
-        <div className="eyebrow">
-          <span /> REAL ROUTES · REAL STATIONS
-        </div>
+        <p className="home-copy-kicker">您好 · 北京地铁站名</p>
         <h1>
-          一站一站，<em>越打越顺。</em>
+          一站一站，<em>越打越顺溜</em>
         </h1>
         <p className="lede">
-          在真实北京地图上选择线路，沿着精确站点位置完成英文或中文站名。每打对一个字，列车就会往下一站前进一段。
+          您好，这里是北京地铁线路图站名打字游戏。您看下边的线路小方块，随便您挑一个，这些线路胶囊可以左右横划。
         </p>
-        <div className="home-instruction">
-          <b>01</b>
-          <span>从地图或下方线路列选择线路</span>
-        </div>
-        <span className="data-status">
-          {data.lines.length} 条线路 · {stationCount} 笔站点坐标
-        </span>
+        <p className="data-status">
+          {data.lines.length} 条线 · {stationCount} 站 · 请您自便
+        </p>
       </div>
 
       {selectedLine ? (
-        <>
-          <button className="map-reset" type="button" onClick={onReset}>
-            <ArrowLeft size={15} /> 返回北京全图 <kbd>ESC</kbd>
-          </button>
-          <div className="route-focus-card" aria-live="polite">
-            <span className="focus-kicker">SELECTED ROUTE</span>
-            <div className="focus-route-title">
-              <span
-                className="focus-line-code"
-                style={{ "--focus-color": selectedLine.color } as CSSProperties}
-              >
-                {selectedLine.lineId}
-              </span>
-              <div>
-                <h2>{selectedLine.lineName}</h2>
-                <p>
-                  {selectedLine.operatorName} · {playableStations.length} 站
-                </p>
-              </div>
-            </div>
-          </div>
-        </>
+        <button className="map-reset" type="button" onClick={onReset}>
+          <ArrowLeft size={15} /> 回全图 <kbd>ESC</kbd>
+        </button>
       ) : null}
 
-      <div className="home-control-deck">
-        <div className="route-carousel" aria-label="可选择的地铁线路">
-          {data.lines.map((line) => (
-            <button
-              key={line.id}
-              className={`route-button${selectedLine?.id === line.id ? " selected" : ""}`}
-              type="button"
-              style={{ "--route": line.color } as CSSProperties}
-              onClick={() => onSelect(line.id)}
+      <div
+        className={`home-control-deck${selectedLine ? " has-selection" : ""}`}
+      >
+        <div className={`bottom-dock${selectedLine ? " focused" : ""}`}>
+          {selectedLine ? (
+            <div
+              className="dock-setup"
+              style={{ "--focus-color": selectedLine.color } as CSSProperties}
             >
-              <span className="route-symbol">{line.lineId}</span>
-              <span>
-                <strong>{line.lineName}</strong>
-                <small>
-                  {line.operatorName.replace(/有限公司$/, "")} ·{" "}
-                  {getPlayableStations(line).length} 站
-                </small>
-              </span>
-            </button>
-          ))}
-        </div>
-
-        {selectedLine ? (
-          <div
-            className="focus-actions"
-            style={{ "--focus-color": selectedLine.color } as CSSProperties}
-          >
-            {runs.length > 1 ? (
-              <div className="run-picker" aria-label="选择行驶区间">
-                <span className="control-label">区间</span>
-                <div className="run-options">
-                  {runs.map((run, index) => (
-                    <label
-                      key={run.label}
-                      className={`run-option${runIndex === index ? " selected" : ""}`}
-                    >
-                      <input
-                        type="radio"
-                        name="run"
-                        value={index}
-                        checked={runIndex === index}
-                        onChange={() => onRunChange(index)}
-                      />
-                      <span>
-                        <b>{run.label}</b>
-                        <small>{run.stations.length} 站</small>
-                      </span>
-                    </label>
-                  ))}
+              <div className="dock-selected">
+                <span
+                  className="focus-line-code"
+                  style={
+                    { "--focus-color": selectedLine.color } as CSSProperties
+                  }
+                >
+                  {selectedLine.lineId}
+                </span>
+                <div className="dock-selected-copy">
+                  <p className="dock-kicker">这边儿 · 开练前</p>
+                  <strong>{selectedLine.lineName}</strong>
+                  <span>{playableStations.length} 站 · 定好方向就成</span>
                 </div>
               </div>
-            ) : null}
-            {selectedRun ? (
-              <DirectionPicker
-                stations={selectedRun.stations}
-                value={direction}
-                onChange={onDirectionChange}
-              />
-            ) : null}
-            <div className="option-toolbar">
-              <SegmentedControl
-                label="站名"
-                name="typing-language"
-                value={typingLanguage}
-                onChange={(v) => onTypingLanguageChange(v as TypingLanguage)}
-                options={LANGUAGE_OPTIONS}
-              />
-              <SegmentedControl
-                label="玩法"
-                name="mode"
-                value={mode}
-                onChange={(v) => onModeChange(v as GameMode)}
-                options={GAME_MODE_OPTIONS}
-              />
-              <button className="start-button" type="button" onClick={onStart}>
-                <span>开始这条线路</span>
-                <b>
-                  <ArrowRight size={20} />
-                </b>
-              </button>
+
+              {runs.length > 1 ? (
+                <div className="run-picker" aria-label="选择行驶区间">
+                  <div className="run-options">
+                    {runs.map((run, index) => (
+                      <label
+                        key={run.label}
+                        className={`run-option${runIndex === index ? " selected" : ""}`}
+                      >
+                        <input
+                          type="radio"
+                          name="run"
+                          value={index}
+                          checked={runIndex === index}
+                          onChange={() => onRunChange(index)}
+                        />
+                        <span>
+                          <b>{run.label}</b>
+                          <small>{run.stations.length} 站</small>
+                        </span>
+                      </label>
+                    ))}
+                  </div>
+                </div>
+              ) : null}
+
+              {selectedRun ? (
+                <DirectionPicker
+                  stations={selectedRun.stations}
+                  value={direction}
+                  onChange={onDirectionChange}
+                />
+              ) : null}
+
+              <div className="option-toolbar">
+                <SegmentedControl
+                  label="站名"
+                  name="typing-language"
+                  value={typingLanguage}
+                  onChange={(v) => onTypingLanguageChange(v as TypingLanguage)}
+                  options={LANGUAGE_OPTIONS}
+                />
+                <SegmentedControl
+                  label="玩法"
+                  name="mode"
+                  value={mode}
+                  onChange={(v) => onModeChange(v as GameMode)}
+                  options={GAME_MODE_OPTIONS}
+                />
+                <button className="start-button" type="button" onClick={onStart}>
+                  <span>走着</span>
+                  <b>
+                    <ArrowRight size={18} />
+                  </b>
+                </button>
+              </div>
             </div>
-          </div>
-        ) : null}
+          ) : (
+            <>
+              <div
+                className="route-chip-rail"
+                aria-label="可选择的地铁线路，左右滑动"
+              >
+                {data.lines.map((line) => (
+                  <button
+                    key={line.id}
+                    data-line-id={line.id}
+                    className="route-chip"
+                    type="button"
+                    title={`${line.lineName} · ${getPlayableStations(line).length} 站`}
+                    style={{ "--route": line.color } as CSSProperties}
+                    onClick={() => onSelect(line.id)}
+                  >
+                    <span className="route-symbol">{line.lineId}</span>
+                    <span className="route-chip-name">{line.lineName}</span>
+                  </button>
+                ))}
+              </div>
+              <p className="dock-legal">
+                非官方联系，地图和线路数据来自高德和北京地铁官方
+                <span className="dock-legal-sep" aria-hidden>
+                  ·
+                </span>
+                <a
+                  className="dock-legal-link"
+                  href="https://github.com/sphynxlee"
+                  target="_blank"
+                  rel="noreferrer noopener"
+                >
+                  Contact · GitHub
+                </a>
+              </p>
+            </>
+          )}
+        </div>
       </div>
     </section>
   );
@@ -213,12 +224,10 @@ function DirectionPicker({
     {
       value: ROUTE_DIRECTIONS.FORWARD,
       label: `往${lastStation.nameZh}`,
-      detail: `${firstStation.nameZh} → ${lastStation.nameZh}`,
     },
     {
       value: ROUTE_DIRECTIONS.REVERSE,
       label: `往${firstStation.nameZh}`,
-      detail: `${lastStation.nameZh} → ${firstStation.nameZh}`,
     },
   ];
 
@@ -240,7 +249,6 @@ function DirectionPicker({
             />
             <span>
               <b>{option.label}</b>
-              <small>{option.detail}</small>
             </span>
           </label>
         ))}
