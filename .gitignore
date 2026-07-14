@@ -4,3 +4,4 @@ node_modules
 *.local
 .vercel
 .env*
+.env.local

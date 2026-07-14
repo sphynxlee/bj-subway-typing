@@ -37,7 +37,10 @@ pnpm preview
 
 ## 部署
 
-- 代码：GitHub `sphynxlee/bj-subway-typing`
-- CD：Vercel（Vite / `pnpm build` / `dist`）
+- 代码：https://github.com/sphynxlee/bj-subway-typing
+- 生产站：https://bj-subway-typing.vercel.app
+- CD：Vercel 项目 `sphynxlees-projects/bj-subway-typing`（Vite / `pnpm build` / `dist`）
+
+若 CLI 未能自动绑 Git：在 [Vercel 项目 Settings → Git](https://vercel.com/sphynxlees-projects/bj-subway-typing/settings/git) 连接 `sphynxlee/bj-subway-typing`，之后 `main` 推送即自动部署。
 
 本项目不是北京地铁官方服务，仅供打字练习。
